@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>حكيم جاليري - نظام الإدارة المتكامل</title>
+    <title>حكيم جاليري (SOP) - الإصدار الإداري الصارم</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
@@ -21,82 +21,67 @@
             #printableCard { position: absolute; left: 0; top: 0; width: 100%; border: 2px solid #000 !important; padding: 20px !important; }
             .no-print { display: none !important; }
         }
-        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); backdrop-filter: blur(4px); }
     </style>
 
-    <!-- Firebase Integration Logic -->
+    <!-- Firebase System Logic -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, onAuthStateChanged, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, collection, addDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        // Fallback for external hosting (GitHub Pages)
-        let config;
-        try {
-            config = JSON.parse(__firebase_config);
-        } catch (e) {
-            // If hosted on GitHub, user can set this via localStorage or UI
-            const savedConfig = localStorage.getItem('hakim_fb_config');
-            if (savedConfig) config = JSON.parse(savedConfig);
-        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'hakim-gallery-extreme';
 
-        if (config) {
-            const app = initializeApp(config);
-            const auth = getAuth(app);
-            const db = getFirestore(app);
-            const appId = typeof __app_id !== 'undefined' ? __app_id : 'hakim-gallery-prod';
+        let user = null;
 
-            let user = null;
-
-            const initAuth = async () => {
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    await signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(auth);
-                }
-            };
-            initAuth();
-
-            onAuthStateChanged(auth, (u) => {
-                user = u;
-                if (user) loadHistory();
-            });
-
-            window.saveOrderToCloud = async () => {
-                if (!user) return;
-                const data = {
-                    clientName: document.getElementById('clientName').value || "بدون اسم",
-                    materialType: document.getElementById('materialType').value || "غير محدد",
-                    orderPrice: document.getElementById('orderPrice').value || "0",
-                    deliveryDate: document.getElementById('deliveryDate').value || "غير محدد",
-                    orderDetails: document.getElementById('orderDetails').value || "",
-                    createdAt: serverTimestamp()
-                };
-                try {
-                    await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'orders'), data);
-                } catch (err) { console.error("Firebase Error:", err); }
-            };
-
-            function loadHistory() {
-                const q = collection(db, 'artifacts', appId, 'public', 'data', 'orders');
-                onSnapshot(q, (snapshot) => {
-                    const list = document.getElementById('historyList');
-                    list.innerHTML = '';
-                    const docs = [];
-                    snapshot.forEach(doc => docs.push({id: doc.id, ...doc.data()}));
-                    docs.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
-                    docs.forEach(order => {
-                        const row = document.createElement('tr');
-                        row.className = "border-b text-xs hover:bg-yellow-50 cursor-pointer transition-colors";
-                        row.onclick = () => { fillFromHistory(order); switchTab('orders'); };
-                        row.innerHTML = `<td class="p-4 font-bold">${order.clientName}</td><td class="p-4">${order.materialType}</td><td class="p-4 font-bold text-slate-900">${order.orderPrice}</td><td class="p-4 text-red-600 font-bold">${order.deliveryDate}</td>`;
-                        list.appendChild(row);
-                    });
-                });
+        const initAuth = async () => {
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                await signInWithCustomToken(auth, __initial_auth_token);
+            } else {
+                await signInAnonymously(auth);
             }
-        } else {
-            console.log("Firebase config not found. Please set it in Settings.");
-            document.getElementById('fb-warning').classList.remove('hidden');
+        };
+        initAuth();
+
+        onAuthStateChanged(auth, (u) => {
+            user = u;
+            if (user) loadHistory();
+        });
+
+        window.saveOrderToCloud = async () => {
+            if (!user) return;
+            const data = {
+                clientName: document.getElementById('clientName').value || "بدون اسم",
+                materialType: document.getElementById('materialType').value || "غير محدد",
+                orderPrice: document.getElementById('orderPrice').value || "0",
+                deliveryDate: document.getElementById('deliveryDate').value || "غير محدد",
+                orderDetails: document.getElementById('orderDetails').value || "",
+                createdAt: serverTimestamp()
+            };
+            try {
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'orders'), data);
+            } catch (err) { console.error("Firebase Error:", err); }
+        };
+
+        function loadHistory() {
+            const q = collection(db, 'artifacts', appId, 'public', 'data', 'orders');
+            onSnapshot(q, (snapshot) => {
+                const list = document.getElementById('historyList');
+                list.innerHTML = '';
+                const docs = [];
+                snapshot.forEach(doc => docs.push({id: doc.id, ...doc.data()}));
+                docs.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+                docs.forEach(order => {
+                    const row = document.createElement('tr');
+                    row.className = "border-b text-xs hover:bg-yellow-50 cursor-pointer transition-colors";
+                    row.onclick = () => { fillFromHistory(order); switchTab('orders'); };
+                    row.innerHTML = `<td class="p-4 font-bold">${order.clientName}</td><td class="p-4">${order.materialType}</td><td class="p-4 font-bold text-slate-900">${order.orderPrice}</td><td class="p-4 text-red-600 font-bold">${order.deliveryDate}</td>`;
+                    list.appendChild(row);
+                });
+            });
         }
 
         function fillFromHistory(order) {
@@ -111,37 +96,19 @@
 </head>
 <body class="antialiased pb-12">
 
-    <!-- Config Modal for GitHub Hosting -->
-    <div id="configModal" class="modal flex items-center justify-center p-4">
-        <div class="bg-white rounded-[2rem] shadow-2xl max-w-md w-full p-8">
-            <h2 class="text-2xl font-black mb-4">⚙️ إعدادات Firebase</h2>
-            <p class="text-sm text-gray-600 mb-6 text-center">لجعل الأرشيف يعمل على GitHub، الصق كود Firebase Config الخاص بك هنا (JSON).</p>
-            <textarea id="fbConfigInput" rows="6" class="w-full p-3 border rounded-xl mb-6 text-xs font-mono outline-none focus:ring-2 focus:ring-yellow-500" placeholder='{"apiKey": "...", "authDomain": "...", ...}'></textarea>
-            <div class="flex gap-3">
-                <button onclick="saveExternalConfig()" class="flex-1 bg-slate-900 text-white py-3 rounded-xl font-bold">حفظ وتشغيل</button>
-                <button onclick="closeConfig()" class="flex-1 bg-gray-100 py-3 rounded-xl">إغلاق</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Warning Bar -->
-    <div id="fb-warning" class="hidden bg-red-600 text-white text-center py-2 text-xs font-bold no-print">
-        ⚠️ الأرشيف السحابي معطل. يرجى ضبط إعدادات Firebase من الترس بالأعلى ⚙️.
-    </div>
-
     <!-- Header -->
     <header class="gradient-bg text-white py-14 px-6 shadow-2xl no-print text-center relative overflow-hidden">
-        <button onclick="openConfig()" class="absolute top-6 left-6 text-xl bg-white/10 p-3 rounded-full hover:bg-white/20 transition-all">⚙️</button>
-        <h1 class="text-4xl md:text-6xl font-black mb-3 tracking-tighter uppercase">حكيم جاليري - HAKIM GALLERY</h1>
-        <p class="text-yellow-500 text-lg md:text-2xl font-bold tracking-[0.2em] uppercase italic">نظام إدارة الأوردرات الصارم</p>
+        <div class="absolute top-0 right-0 p-4 opacity-10 text-9xl font-black">HAKIM</div>
+        <h1 class="text-4xl md:text-6xl font-black mb-3 tracking-tighter">حكيم جاليري - HAKIM GALLERY</h1>
+        <p class="text-yellow-500 text-lg md:text-2xl font-bold tracking-[0.2em] uppercase italic">Zero Error Operational Protocol</p>
     </header>
 
     <!-- Navigation Tabs -->
     <nav class="bg-white shadow-xl sticky top-0 z-50 no-print border-b">
         <div class="max-w-6xl mx-auto px-4 flex justify-around">
-            <button onclick="switchTab('orders')" id="tab-orders" class="tab-btn tab-active py-5 px-4 text-sm md:text-base transition-all font-bold">📦 الأوردرات</button>
-            <button onclick="switchTab('policy')" id="tab-policy" class="tab-btn py-5 px-4 text-sm md:text-base text-slate-400 font-black">📜 دستور العمل</button>
-            <button onclick="switchTab('archive')" id="tab-archive" class="tab-btn py-5 px-4 text-sm md:text-base text-slate-400 font-bold">📂 الأرشيف</button>
+            <button onclick="switchTab('orders')" id="tab-orders" class="tab-btn tab-active py-5 px-4 text-sm md:text-base transition-all">📦 الأوردرات</button>
+            <button onclick="switchTab('policy')" id="tab-policy" class="tab-btn py-5 px-4 text-sm md:text-base text-slate-400 font-black">📜 دستور العمل الصارم</button>
+            <button onclick="switchTab('archive')" id="tab-archive" class="tab-btn py-5 px-4 text-sm md:text-base text-slate-400">📂 أرشيف البيانات</button>
         </div>
     </nav>
 
@@ -150,93 +117,187 @@
         <!-- SECTION 1: ORDERS -->
         <section id="sec-orders" class="tab-content block animate-fade-in no-print">
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-12">
+                <!-- Form -->
                 <div class="bg-white p-8 rounded-[2.5rem] shadow-2xl border border-slate-200">
-                    <h2 class="text-2xl font-black mb-8 border-r-8 border-yellow-500 pr-4 italic">تسجيل طلب جديد</h2>
+                    <h2 class="text-2xl font-black mb-8 border-r-8 border-yellow-500 pr-4 italic">توثيق طلب كستمايزد</h2>
                     <div class="space-y-6">
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <input type="text" id="clientName" oninput="updatePreview()" placeholder="اسم العميل" class="p-4 rounded-xl bg-slate-50 border-2 border-transparent focus:border-yellow-500 outline-none font-bold">
-                            <input type="text" id="materialType" oninput="updatePreview()" placeholder="نوع الخامة" class="p-4 rounded-xl bg-slate-50 border-2 border-transparent focus:border-yellow-500 outline-none">
+                            <input type="text" id="clientName" oninput="updatePreview()" placeholder="اسم العميل الكامل" class="p-4 rounded-xl bg-slate-50 border-2 border-transparent focus:border-yellow-500 outline-none font-bold">
+                            <input type="text" id="materialType" oninput="updatePreview()" placeholder="نوع الخامة (خشب/اكريليك...)" class="p-4 rounded-xl bg-slate-50 border-2 border-transparent focus:border-yellow-500 outline-none">
                         </div>
                         <div class="grid grid-cols-2 gap-4">
-                            <input type="text" id="orderPrice" oninput="updatePreview()" placeholder="السعر" class="p-4 rounded-xl bg-slate-50 border-2 border-transparent focus:border-yellow-500 outline-none text-green-700 font-black">
-                            <input type="text" id="deliveryDate" oninput="updatePreview()" placeholder="موعد التسليم" class="p-4 rounded-xl bg-slate-50 border-2 border-transparent focus:border-yellow-500 outline-none text-red-600 font-bold">
+                            <input type="text" id="orderPrice" oninput="updatePreview()" placeholder="السعر النهائي" class="p-4 rounded-xl bg-slate-50 border-2 border-transparent focus:border-yellow-500 outline-none text-green-700 font-black">
+                            <input type="text" id="deliveryDate" oninput="updatePreview()" placeholder="موعد التسليم الحتمي" class="p-4 rounded-xl bg-slate-50 border-2 border-transparent focus:border-yellow-500 outline-none text-red-600 font-bold">
                         </div>
-                        <textarea id="orderDetails" oninput="updatePreview()" rows="4" placeholder="التفاصيل (نص الحفر، المقاسات)..." class="w-full p-4 rounded-xl bg-slate-50 border-2 border-transparent focus:border-yellow-500 outline-none"></textarea>
+                        <textarea id="orderDetails" oninput="updatePreview()" rows="4" placeholder="التفاصيل (نص الحفر، المقاسات، نوع الخط، أي ملاحظات إضافية)..." class="w-full p-4 rounded-xl bg-slate-50 border-2 border-transparent focus:border-yellow-500 outline-none"></textarea>
                         
                         <div class="flex gap-4 pt-4">
-                            <button onclick="handleDownload()" class="flex-1 bg-slate-900 text-white py-5 rounded-2xl font-black shadow-lg hover:bg-black active:scale-95 transition-all">حفظ صورة 💾</button>
-                            <button onclick="handlePrint()" class="flex-1 bg-yellow-500 text-slate-900 py-5 rounded-2xl font-black shadow-lg hover:bg-yellow-400 active:scale-95 transition-all">طباعة 🖨️</button>
+                            <button onclick="handleDownload()" class="flex-1 bg-slate-900 text-white py-5 rounded-2xl font-black shadow-lg hover:bg-black active:scale-95 transition-all">حفظ صورة + أرشفة 💾</button>
+                            <button onclick="handlePrint()" class="flex-1 bg-yellow-500 text-slate-900 py-5 rounded-2xl font-black shadow-lg hover:bg-yellow-400 active:scale-95 transition-all">طباعة للورشة 🖨️</button>
                         </div>
                     </div>
                 </div>
 
+                <!-- Card Preview -->
                 <div class="flex flex-col items-center justify-center bg-slate-200/50 rounded-[3rem] p-10 border-2 border-dashed border-slate-300">
                     <div id="captureContainer" class="p-4">
-                        <div id="printableCard" class="bg-white w-[300px] border-[4px] border-slate-900 p-6 shadow-[15px_15px_0px_#fbbf24] relative">
+                        <div id="printableCard" class="bg-white w-[300px] border-[4px] border-slate-900 p-6 shadow-[20px_20px_0px_#fbbf24] relative">
                             <div class="text-center border-b-2 border-slate-900 pb-3 mb-4">
                                 <h3 class="font-black text-2xl tracking-tighter uppercase">HAKIM GALLERY ✨</h3>
-                                <p class="text-[9px] font-bold text-slate-500 italic uppercase italic">الصفر أخطاء • Zero Errors</p>
+                                <p class="text-[9px] font-bold text-slate-500 italic uppercase">بروتوكول الصفر أخطاء • Zero Mistakes</p>
                             </div>
                             <div class="space-y-4 text-sm font-bold">
-                                <div class="flex flex-col border-b pb-1"><span class="text-[9px] text-slate-400">العميل</span><span id="viewClient">.......</span></div>
+                                <div class="flex flex-col border-b pb-1"><span class="text-[9px] text-slate-400 uppercase">العميل</span><span id="viewClient">.......</span></div>
                                 <div class="grid grid-cols-2 gap-2">
                                     <div class="flex flex-col border-b pb-1"><span class="text-[9px] text-slate-400 uppercase">الخامة</span><span id="viewMaterial" class="text-xs">.......</span></div>
-                                    <div class="flex flex-col border-b pb-1"><span class="text-[9px] text-slate-400 uppercase">السعر</span><span id="viewPrice" class="text-green-700">.......</span></div>
+                                    <div class="flex flex-col border-b pb-1"><span class="text-[9px] text-slate-400 uppercase">السعر</span><span id="viewPrice" class="text-green-700 font-black">.......</span></div>
                                 </div>
-                                <div class="flex flex-col border-b-2 border-red-100 pb-1"><span class="text-[9px] text-red-500 font-black">موعد التسليم</span><span id="viewDate" class="text-red-600">.......</span></div>
-                                <div class="pt-1"><span class="text-[9px] text-slate-400 block mb-1">تفاصيل التنفيذ</span><p id="viewDetails" class="text-[11px] leading-relaxed bg-slate-50 p-3 min-h-[80px] border rounded-lg">.......</p></div>
+                                <div class="flex flex-col border-b-2 border-red-100 pb-1"><span class="text-[9px] text-red-500 font-black uppercase">موعد التسليم الحتمي</span><span id="viewDate" class="text-red-600 font-black">.......</span></div>
+                                <div class="pt-1"><span class="text-[9px] text-slate-400 uppercase block mb-1">تفاصيل التنفيذ</span><p id="viewDetails" class="text-[11px] leading-relaxed bg-slate-50 p-3 min-h-[80px] border rounded-lg">.......</p></div>
                             </div>
+                            <div class="mt-6 text-center italic text-[8px] text-slate-400 border-t pt-2">ممنوع البدء بدون بطاقة • ممنوع التسليم بدون تغليف</div>
                         </div>
                     </div>
                 </div>
             </div>
         </section>
 
-        <!-- SECTION 2: POLICY -->
+        <!-- SECTION 2: POLICY (STRICT VERSION) -->
         <section id="sec-policy" class="tab-content hidden animate-fade-in no-print">
+            
             <div class="bg-red-600 text-white p-12 rounded-[3rem] mb-12 shadow-2xl relative overflow-hidden">
-                <h2 class="text-4xl font-black mb-6">ميثاق الصفر أخطاء</h2>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-xl font-bold">
-                    <div class="bg-black/20 p-6 rounded-2xl border border-white/10">🚩 البدء بدون بطاقة مطبوعة يعرض الموظف لتحمل كامل تكلفة الأوردر في حال الغلط.</div>
-                    <div class="bg-black/20 p-6 rounded-2xl border border-white/20">🚩 النظافة هي شرط تسليم الشغل؛ أي قطعة متسخة تعتبر "مرفوضة".</div>
+                <div class="absolute right-[-30px] top-[-30px] opacity-10 text-[15rem] font-black italic select-none">!</div>
+                <h2 class="text-4xl md:text-5xl font-black mb-8 border-r-8 border-white pr-6">ميثاق الصفر أخطاء - حكيم جاليري</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 text-xl font-bold">
+                    <div class="flex items-start gap-5 bg-black/20 p-8 rounded-3xl border border-white/10">
+                        <span class="text-4xl text-yellow-400">🚨</span>
+                        <p>أي أوردر يتم البدء فيه بناءً على "كلام شفوي" يتحمل الموظف (المصنع) تكلفة الخامات كاملة في حال حدوث أي غلطة.</p>
+                    </div>
+                    <div class="flex items-start gap-5 bg-black/20 p-8 rounded-3xl border border-white/10">
+                        <span class="text-4xl text-yellow-400">📋</span>
+                        <p>البطاقة المطبوعة هي "المستند الرسمي" الوحيد. أي تفصيلة ناقصة في البطاقة هي مسئولية (المحل) بالكامل.</p>
+                    </div>
+                    <div class="flex items-start gap-5 bg-black/20 p-8 rounded-3xl border border-white/10">
+                        <span class="text-4xl text-yellow-400">🧼</span>
+                        <p>النظافة جزء أصيل من الشغل. تسليم قطعة غير نظيفة أو مكان عمل متسخ يعني خصم إداري فوري من الراتب.</p>
+                    </div>
+                    <div class="flex items-start gap-5 bg-black/20 p-8 rounded-3xl border border-white/10">
+                        <span class="text-4xl text-yellow-400">📦</span>
+                        <p>الأوردر لا يُسلم للعميل إلا إذا كان "هدية كاملة". التغليف، النظافة، والبيانات الملصقة هي معاييرنا الأساسية.</p>
+                    </div>
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12">
+                <!-- Shop SOP -->
                 <div class="bg-white p-8 rounded-3xl shadow-xl strict-card">
-                    <h3 class="font-black text-2xl mb-4 text-slate-900 border-b pb-2">🛍️ المحل</h3>
-                    <ul class="text-sm space-y-3 font-bold text-slate-600">
-                        <li>✅ مراجعة إملاء الاسم والنص مع العميل.</li>
-                        <li>✅ تلميع بضاعة العرض يومياً.</li>
+                    <div class="flex justify-between items-center mb-6 border-b pb-4">
+                        <h3 class="font-black text-2xl text-slate-900">🛍️ إدارة المحل</h3>
+                        <span class="bg-red-100 text-red-600 text-[10px] px-2 py-1 rounded-full font-bold">مسئولية كاملة</span>
+                    </div>
+                    <ul class="space-y-4 text-sm font-bold text-slate-600">
+                        <li class="flex items-center gap-3"><span class="text-red-500">📍</span> توثيق الاسم الرباعي ورقم العميل في البطاقة.</li>
+                        <li class="flex items-center gap-3"><span class="text-red-500">📍</span> مراجعة إملاء "نص الحفر" حرفاً بحرف مع العميل.</li>
+                        <li class="flex items-center gap-3"><span class="text-red-500">📍</span> جرد بضاعة العرض يومياً والتأكد من لمعان الفتارين.</li>
+                        <li class="flex items-center gap-3"><span class="text-red-500">📍</span> الرد الفوري على واتساب العميل وتوثيق السعر.</li>
+                        <li class="flex items-center gap-3"><span class="text-red-500">📍</span> لا يُترك المحل بدون تنظيف الأرضية وتلميع الأبواب.</li>
                     </ul>
                 </div>
+                <!-- Laser SOP -->
                 <div class="bg-white p-8 rounded-3xl shadow-xl strict-card">
-                    <h3 class="font-black text-2xl mb-4 text-slate-900 border-b pb-2">⚡ الورشة</h3>
-                    <ul class="text-sm space-y-3 font-bold text-slate-600">
-                        <li>✅ صنفرة الحواف وتنظيف آثار الحرق.</li>
-                        <li>✅ كنس النشارة وتنظيف الماكينة يومياً.</li>
+                    <div class="flex justify-between items-center mb-6 border-b pb-4">
+                        <h3 class="font-black text-2xl text-slate-900">⚡ ورشة الليزر</h3>
+                        <span class="bg-red-100 text-red-600 text-[10px] px-2 py-1 rounded-full font-bold">دقة تشغيل</span>
+                    </div>
+                    <ul class="space-y-4 text-sm font-bold text-slate-600">
+                        <li class="flex items-center gap-3"><span class="text-red-500">📍</span> مراجعة استقامة الخشب قبل القص لتقليل الهالك.</li>
+                        <li class="flex items-center gap-3"><span class="text-red-500">📍</span> صنفرة الحواف (إزالة آثار الحرق) إجبارية لكل قطعة.</li>
+                        <li class="flex items-center gap-3"><span class="text-red-500">📍</span> فحص العدسات وتبريد الماكينة كل 4 ساعات عمل.</li>
+                        <li class="flex items-center gap-3"><span class="text-red-500">📍</span> كنس النشارة وتنظيف الماكينة من الداخل يومياً.</li>
+                        <li class="flex items-center gap-3"><span class="text-red-500">📍</span> تسليم الأوردر مغلفاً بـ "سوليفان" نظيف.</li>
                     </ul>
                 </div>
+                <!-- Print SOP -->
                 <div class="bg-white p-8 rounded-3xl shadow-xl strict-card">
-                    <h3 class="font-black text-2xl mb-4 text-slate-900 border-b pb-2">🖨️ المطبعة</h3>
-                    <ul class="text-sm space-y-3 font-bold text-slate-600">
-                        <li>✅ مراجعة جودة الألوان والبروفا.</li>
-                        <li>✅ التغليف النهائي الآمن للمطبوعات.</li>
+                    <div class="flex justify-between items-center mb-6 border-b pb-4">
+                        <h3 class="font-black text-2xl text-slate-900">🖨️ المطبعة</h3>
+                        <span class="bg-red-100 text-red-600 text-[10px] px-2 py-1 rounded-full font-bold">جودة ألوان</span>
+                    </div>
+                    <ul class="space-y-4 text-sm font-bold text-slate-600">
+                        <li class="flex items-center gap-3"><span class="text-red-500">📍</span> مراجعة "البروفا" مع مسؤول المحل قبل الطباعة النهائية.</li>
+                        <li class="flex items-center gap-3"><span class="text-red-500">📍</span> تنظيف رؤوس الطابعة واختبار الألوان صباح كل يوم.</li>
+                        <li class="flex items-center gap-3"><span class="text-red-500">📍</span> تنظيم الخامات (ورق، دروع، قماش) في أرفف مغلقة.</li>
+                        <li class="flex items-center gap-3"><span class="text-red-500">📍</span> التغليف الحراري أو الكرتوني حسب نوع المنتج.</li>
+                        <li class="flex items-center gap-3"><span class="text-red-500">📍</span> تغطية الطابعات والماكينات بعد انتهاء شفت العمل.</li>
                     </ul>
+                </div>
+            </div>
+
+            <!-- Penalties Table (The Most Critical Section) -->
+            <div class="bg-slate-900 text-white p-12 rounded-[3rem] shadow-2xl">
+                <h3 class="text-3xl font-black mb-8 text-yellow-500 underline underline-offset-8 decoration-yellow-500/30">لائحة المخالفات الإدارية الصارمة</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-right">
+                        <thead>
+                            <tr class="text-slate-400 border-b border-slate-700 text-sm">
+                                <th class="p-4">نوع المخالفة</th>
+                                <th class="p-4">العقوبة المرة الأولى</th>
+                                <th class="p-4">التكرار</th>
+                            </tr>
+                        </thead>
+                        <tbody class="text-base font-bold">
+                            <tr class="border-b border-slate-800 hover:bg-white/5 transition-all">
+                                <td class="p-5">أوردر غلط (إهمال كتابة أو قراءة بيانات)</td>
+                                <td class="p-5 text-yellow-500">تحمل 50% من تكلفة الخامة</td>
+                                <td class="p-5 text-red-500">تحمل 100% + لفت نظر كتابي</td>
+                            </tr>
+                            <tr class="border-b border-slate-800 hover:bg-white/5 transition-all">
+                                <td class="p-5">تسليم أوردر "غير نظيف" أو "بدون تغليف"</td>
+                                <td class="p-5 text-yellow-500">تنبيه شفهي</td>
+                                <td class="p-5 text-red-500">خصم ربع يوم من الراتب</td>
+                            </tr>
+                            <tr class="border-b border-slate-800 hover:bg-white/5 transition-all">
+                                <td class="p-5">ترك الورشة/المحل غير نظيف عند الإغلاق</td>
+                                <td class="p-5 text-yellow-500">خصم ربع يوم</td>
+                                <td class="p-5 text-red-500">خصم يوم كامل</td>
+                            </tr>
+                            <tr class="border-b border-slate-800 hover:bg-white/5 transition-all">
+                                <td class="p-5">تأخير أوردر عن موعده دون إخطار الإدارة</td>
+                                <td class="p-5 text-yellow-500">تنبيه كتابي</td>
+                                <td class="p-5 text-red-500">خصم عمولة الأوردر كاملة</td>
+                            </tr>
+                            <tr class="hover:bg-white/5 transition-all">
+                                <td class="p-5 text-red-400 italic">الاستهتار بتعليمات الإدارة</td>
+                                <td colspan="2" class="p-5 text-center text-red-600">فصل فوري من العمل</td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </section>
 
         <!-- SECTION 3: ARCHIVE -->
         <section id="sec-archive" class="tab-content hidden animate-fade-in no-print">
-            <div class="bg-white rounded-[3rem] shadow-2xl border overflow-hidden">
-                <div class="bg-slate-900 p-8 text-white"><h3 class="text-2xl font-black">الأرشيف السحابي</h3></div>
+            <div class="bg-white rounded-[3rem] shadow-2xl border border-slate-200 overflow-hidden">
+                <div class="bg-slate-900 p-10 flex flex-col md:flex-row justify-between items-center text-white gap-4">
+                    <div>
+                        <h3 class="text-3xl font-black">سجل الأرشفة السحابية</h3>
+                        <p class="text-slate-400 text-sm mt-2 italic">يتم حفظ كل أوردر هنا تلقائياً لضمان الصفر أخطاء والرجوع للبيانات.</p>
+                    </div>
+                </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-right text-sm">
-                        <thead class="bg-slate-50 text-slate-500 font-black border-b">
-                            <tr><th class="p-6">العميل</th><th class="p-6">الخامة</th><th class="p-6">السعر</th><th class="p-6">التاريخ</th></tr>
+                    <table class="w-full text-right text-base">
+                        <thead class="bg-slate-50 text-slate-500 font-black border-b-2">
+                            <tr>
+                                <th class="p-6">العميل</th>
+                                <th class="p-6">الخامة</th>
+                                <th class="p-6">السعر</th>
+                                <th class="p-6">تاريخ التسليم الحتمي</th>
+                            </tr>
                         </thead>
-                        <tbody id="historyList" class="divide-y divide-slate-100"></tbody>
+                        <tbody id="historyList" class="divide-y divide-slate-100">
+                            <!-- Data injected from Firebase -->
+                        </tbody>
                     </table>
                 </div>
             </div>
@@ -244,9 +305,9 @@
 
     </main>
 
-    <footer class="bg-slate-900 text-slate-600 py-16 text-center no-print">
-        <h3 class="text-white font-black text-2xl tracking-tighter">HAKIM GALLERY</h3>
-        <p class="text-xs font-bold uppercase italic">Zero Error Operational Protocol</p>
+    <footer class="bg-slate-900 text-slate-600 py-20 text-center no-print border-t border-slate-800 mt-20">
+        <h3 class="text-white font-black text-3xl mb-4 tracking-tighter italic">HAKIM GALLERY</h3>
+        <p class="text-sm font-bold tracking-widest italic">إدارة حازمة • نتائج احترافية • الصفر أخطاء © 2024</p>
     </footer>
 
     <script>
@@ -263,41 +324,28 @@
         }
 
         window.updatePreview = function() {
-            document.getElementById('viewClient').innerText = document.getElementById('clientName').value || ".......";
-            document.getElementById('viewMaterial').innerText = document.getElementById('materialType').value || ".......";
-            document.getElementById('viewPrice').innerText = document.getElementById('orderPrice').value || ".......";
-            document.getElementById('viewDate').innerText = document.getElementById('deliveryDate').value || ".......";
-            document.getElementById('viewDetails').innerText = document.getElementById('orderDetails').value || ".......";
+            document.getElementById('viewClient').innerText = document.getElementById('clientName').value || "................";
+            document.getElementById('viewMaterial').innerText = document.getElementById('materialType').value || "................";
+            document.getElementById('viewPrice').innerText = document.getElementById('orderPrice').value || "................";
+            document.getElementById('viewDate').innerText = document.getElementById('deliveryDate').value || "................";
+            document.getElementById('viewDetails').innerText = document.getElementById('orderDetails').value || "................";
         }
 
         async function handleDownload() {
-            if (!document.getElementById('clientName').value) return alert("يرجى إدخال اسم العميل!");
-            if (window.saveOrderToCloud) await window.saveOrderToCloud();
+            if (!document.getElementById('clientName').value) return alert("خطأ حتمي: يرجى إدخال اسم العميل أولاً لحفظ البيانات!");
+            await window.saveOrderToCloud();
             const canvas = await html2canvas(document.getElementById('captureContainer'), { scale: 3, backgroundColor: null });
             const link = document.createElement('a');
-            link.download = `HAKIM_${document.getElementById('clientName').value}.png`;
-            link.href = canvas.toDataURL();
+            link.download = `HAKIM_CARD_${document.getElementById('clientName').value}.png`;
+            link.href = canvas.toDataURL("image/png");
             link.click();
         }
 
         async function handlePrint() {
-            if (!document.getElementById('clientName').value) return alert("يرجى إدخال اسم العميل!");
-            if (window.saveOrderToCloud) await window.saveOrderToCloud();
+            if (!document.getElementById('clientName').value) return alert("خطأ حتمي: لا يمكن طباعة أوردر مجهول الاسم!");
+            await window.saveOrderToCloud();
             window.print();
         }
-
-        // External Config Management
-        window.openConfig = () => document.getElementById('configModal').style.display = 'flex';
-        window.closeConfig = () => document.getElementById('configModal').style.display = 'none';
-        window.saveExternalConfig = () => {
-            const input = document.getElementById('fbConfigInput').value;
-            try {
-                JSON.parse(input);
-                localStorage.setItem('hakim_fb_config', input);
-                alert("تم الحفظ بنجاح! يرجى إعادة تحميل الصفحة لتفعيل الأرشيف.");
-                location.reload();
-            } catch (e) { alert("كود Config غير صحيح. يرجى التأكد من الصيغة."); }
-        };
     </script>
 </body>
 </html>
